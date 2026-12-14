@@ -1,0 +1,78 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://switchboard.local/schema/config.schema.json",
+  "title": "Switchboard configuration",
+  "description": "One JSON file, no database. Each item is ONE small card = ONE status, checked and controlled on its own. Cards with the same group are displayed together; cards with the same statusGroup are nested under one program card.",
+  "type": "object",
+  "required": ["settings", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "language": { "type": "string", "enum": ["auto", "en", "zh-CN"], "default": "auto" },
+        "theme": { "type": "string", "enum": ["light", "dark"], "default": "light" },
+        "pollIntervalMs": { "type": "integer", "minimum": 500, "default": 2000 },
+        "closeToTray": { "type": "boolean", "default": true },
+        "launchAtLogin": { "type": "boolean", "default": true, "description": "Create a login autostart entry that launches the app hidden in the tray." }
+      }
+    },
+    "items": { "type": "array", "items": { "$ref": "#/definitions/item" } }
+  },
+  "definitions": {
+    "item": {
+      "type": "object",
+      "required": ["id", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "Stable unique id for this card." },
+        "name": { "type": "string", "minLength": 1, "description": "Card title, e.g. \"veee · Running\"." },
+        "icon": { "type": "string", "default": "Server", "description": "lucide-react icon component name." },
+        "group": { "type": "string", "default": "other", "description": "Cards with the same group are displayed together." },
+        "statusGroup": {
+          "type": ["string", "null"],
+          "default": null,
+          "description": "Cards with the same non-empty statusGroup are statuses of one program and are nested under a single program card."
+        },
+        "how": {
+          "type": "string",
+          "enum": ["process", "port", "processPort", "command", "http", "proxy", "container", "pidfile", "tailscale"],
+          "description": "The basis for deciding THIS card's status."
+        },
+        "process": { "type": ["string", "null"] },
+        "port": { "type": ["integer", "null"] },
+        "command": { "type": ["string", "null"] },
+        "url": { "type": ["string", "null"] },
+        "container": { "type": ["string", "null"] },
+        "pidFile": { "type": ["string", "null"] },
+        "start": { "type": ["string", "null"], "description": "Optional shell command for THIS card's Start button." },
+        "stop": { "type": ["string", "null"], "description": "Optional shell command for THIS card's Stop button." },
+        "stopSignal": { "type": "string", "enum": ["term", "kill"], "default": "term", "description": "Only used with pidfile when stop is empty." },
+        "projectDir": {
+          "type": ["string", "null"],
+          "default": null,
+          "description": "Absolute project directory this card was auto-configured from (used to re-detect scripts)."
+        },
+        "projectKind": {
+          "type": ["string", "null"],
+          "default": null,
+          "description": "Detected project kind: node, compose, make, cargo, django, script or binary (a script/binary path is used directly as the startup entry)."
+        },
+        "projectScript": {
+          "type": ["string", "null"],
+          "default": null,
+          "description": "Selected runnable entry inside the project, e.g. a package.json script name or a Makefile target."
+        }
+      },
+      "allOf": [
+        { "if": { "properties": { "how": { "enum": ["process", "processPort"] } } }, "then": { "required": ["process"] } },
+        { "if": { "properties": { "how": { "enum": ["port", "processPort", "proxy"] } } }, "then": { "required": ["port"] } },
+        { "if": { "properties": { "how": { "const": "command" } } }, "then": { "required": ["command"] } },
+        { "if": { "properties": { "how": { "enum": ["http", "proxy"] } } }, "then": { "required": ["url"] } },
+        { "if": { "properties": { "how": { "const": "container" } } }, "then": { "required": ["container"] } },
+        { "if": { "properties": { "how": { "const": "pidfile" } } }, "then": { "required": ["pidFile"] } }
+      ]
+    }
+  }
+}
