@@ -1,6 +1,7 @@
 mod autostart;
 mod commands;
 mod config;
+mod hotkey;
 mod project;
 mod single_instance;
 mod system;
@@ -28,6 +29,15 @@ impl AppState {
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _shortcut, event| {
+                    if event.state == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        hotkey::show_main(app);
+                    }
+                })
+                .build(),
+        )
         .setup(|app| {
             let start_hidden = std::env::args().any(|arg| arg == "--hidden");
             if !single_instance::try_acquire(app.handle(), start_hidden) {
@@ -52,6 +62,11 @@ pub fn run() {
             }
             if let Err(err) = autostart::ensure_launcher() {
                 eprintln!("launcher entry: {}", err);
+            }
+
+            let hotkey = state.config.lock().unwrap().settings.hotkey.clone();
+            if let Err(err) = hotkey::apply(app.handle(), "", &hotkey) {
+                eprintln!("global shortcut: {}", err);
             }
 
             tray::setup(app, state.clone())?;

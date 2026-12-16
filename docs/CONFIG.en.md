@@ -18,7 +18,7 @@ Every entry in `items` is an independent small card with its own status and Star
 
 ```json
 {
-  "settings": { "language": "auto", "theme": "light", "pollIntervalMs": 2000, "closeToTray": true, "launchAtLogin": true },
+  "settings": { "language": "auto", "theme": "light", "pollIntervalMs": 2000, "closeToTray": true, "launchAtLogin": true, "hotkey": "" },
   "items": [
     {
       "id": "veee-running", "name": "veee · Running", "icon": "Shield", "group": "network", "statusGroup": "veee",
@@ -45,6 +45,7 @@ Every entry in `items` is an independent small card with its own status and Star
 | `pollIntervalMs` | integer ≥ 500 | `2000` |
 | `closeToTray` | boolean | `true` |
 | `launchAtLogin` | boolean | `true`; starts hidden in the tray at login. Turning it off removes the autostart entry. |
+| `hotkey` | global shortcut string, e.g. `Control+Shift+Space` | `""` (off); shows the main window when pressed. |
 
 ### Card fields
 
@@ -65,7 +66,7 @@ Port auto-detection: once a card starts, its output is written to `<config dir>/
 | `how` | The basis for deciding **this card's** status. |
 | `process` | Process name for `process` / `processPort`. |
 | `port` | Local TCP port for `port` / `processPort` / `proxy`. |
-| `command` | Shell command for `command`; exit `0` = running. |
+| `command` | Shell command for `command`; exit `0` = running. If `port` is set, a listening port also counts. |
 | `url` | URL for `http` (2xx = running) or proxy test target. |
 | `container` | Docker container name/id for `container`. |
 | `pidFile` | PID file for `pidfile`. |
@@ -79,7 +80,7 @@ Port auto-detection: once a card starts, its output is written to `<config dir>/
 | `process` | a process with that name exists | `process` |
 | `port` | `127.0.0.1:<port>` accepts a connection | `port` |
 | `processPort` | both of the above | `process`, `port` |
-| `command` | a shell command exits `0` | `command` |
+| `command` | a shell command exits `0`, or the configured port is listening | `command`, optional `port` |
 | `http` | a URL answers HTTP 2xx (via `curl`) | `url` |
 | `proxy` | the local proxy forwards a real CONNECT/GET | `port`, `url` |
 | `container` | `docker inspect` reports `running` | `container` |

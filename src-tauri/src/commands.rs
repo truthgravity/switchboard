@@ -249,21 +249,64 @@ pub async fn start_item(id: String, state: State<'_, Arc<AppState>>) -> Result<I
 pub async fn stop_item(id: String, state: State<'_, Arc<AppState>>) -> Result<ItemStatus, String> {
     let state = state.inner().clone();
     let item = find_item(&state, &id)?;
-    system::stop_item(&item)?;
+    let stop_error = system::stop_item(&item).err();
+    // With no port to fall back on, report a failed/missing stop command right away.
+    if let (Some(err), None) = (&stop_error, item.port) {
+        return Err(err.clone());
+    }
 
     let result = tauri::async_runtime::spawn_blocking(move || {
         let deadline = Instant::now() + Duration::from_secs(8);
+        // Give the configured stop command (or pidfile signal) a moment to work.
+        let grace = (Instant::now() + Duration::from_millis(1500)).min(deadline);
+        loop {
+            let status = system::check_item(&item);
+            if status.state != "running" {
+                return status;
+            }
+            if Instant::now() >= grace {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        }
+
+        // The stop command could not find the process (common for launchers like
+        // `go run .` / `manage.py runserver`, where the cmdline has no project
+        // path). If this card declares a port, terminate whoever listens there.
+        if let Some(port) = item.port {
+            let signalled = system::kill_port_listeners(port, false);
+            if !signalled.is_empty() {
+                let soft = (Instant::now() + Duration::from_secs(3)).min(deadline);
+                loop {
+                    let status = system::check_item(&item);
+                    if status.state != "running" {
+                        return status;
+                    }
+                    if Instant::now() >= soft {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(200));
+                }
+                system::kill_port_listeners(port, true);
+            }
+        }
+
         loop {
             let status = system::check_item(&item);
             if status.state != "running" || Instant::now() >= deadline {
                 return status;
             }
-            std::thread::sleep(Duration::from_millis(300));
+            std::thread::sleep(Duration::from_millis(200));
         }
     })
     .await
     .map_err(|e| e.to_string())?;
 
+    if result.state == "running" {
+        if let Some(err) = stop_error {
+            return Err(err);
+        }
+    }
     emit_status(&state, result.clone());
     Ok(result)
 }
@@ -400,6 +443,8 @@ pub fn reorder_items(ids: Vec<String>, state: State<'_, Arc<AppState>>) -> Resul
 #[tauri::command]
 pub fn update_settings(settings: Settings, state: State<'_, Arc<AppState>>) -> Result<AppConfig, String> {
     crate::autostart::apply(settings.launch_at_login)?;
+    let previous_hotkey = state.config.lock().unwrap().settings.hotkey.clone();
+    crate::hotkey::apply(&state.app_handle, &previous_hotkey, &settings.hotkey)?;
     let cfg = {
         let mut cfg = state.config.lock().unwrap();
         cfg.settings = settings;

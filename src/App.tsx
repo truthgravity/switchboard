@@ -7,6 +7,7 @@ import { ItemTile } from "./components/ItemTile";
 import { StatusGroupCard } from "./components/StatusGroupCard";
 import { StatusGroupDetail } from "./components/StatusGroupDetail";
 import { ItemEditor } from "./components/ItemEditor";
+import { QuickAdd } from "./components/QuickAdd";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { aiPrompt, createT, detectLang, groupLabel } from "./i18n";
 import { emptyItem, type AppConfig, type Item, type ItemStatus } from "./types";
@@ -207,6 +208,19 @@ export default function App() {
     }
   };
 
+  /** Adds a card produced by the homepage auto-setup, then checks its status. */
+  const quickAdd = async (item: Item) => {
+    const cfg = await api.saveItem(item);
+    setConfig(cfg);
+    showToast(t("quickAddAdded", { name: item.name }));
+    try {
+      const status = await api.checkItem(item.id);
+      setStatuses((prev) => ({ ...prev, [item.id]: status }));
+    } catch {
+      /* the poller will pick it up */
+    }
+  };
+
   const deleteItem = async (item: Item) => {
     if (!window.confirm(t("deleteConfirm", { name: item.name }))) return;
     try {
@@ -295,6 +309,8 @@ export default function App() {
             </p>
           </div>
         </div>
+
+        <QuickAdd items={items} t={t} onAdd={quickAdd} />
 
         {grouped.length === 0 ? (
           <div className="card flex flex-col items-center justify-center gap-4 py-24 text-center">
@@ -391,6 +407,7 @@ export default function App() {
               setConfig(await api.updateSettings(settings));
             } catch (e) {
               showToast(t("toastError", { msg: String(e) }));
+              throw e;
             }
           }}
           onOpenFolder={() => api.openConfigDir().catch((e) => showToast(String(e)))}

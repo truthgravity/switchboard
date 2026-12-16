@@ -68,6 +68,10 @@ const en = {
   projectTypeBinary: "Binary",
   projectTypeUnknown: "Unknown",
 
+  quickAddTitle: "Auto setup",
+  quickAddHint: "Paste a project directory, a startup script or a binary. Pick an entry to add the card in one click.",
+  quickAddAdded: "Added “{name}”",
+
   portListening: "Port {port} listening",
   portNotListening: "Port {port} not listening",
   openBrowser: "Open http://localhost:{port}",
@@ -134,6 +138,11 @@ const en = {
   closeToTray: "Keep running in tray when window is closed",
   launchAtLogin: "Launch at login",
   launchAtLoginHint: "Start Switchboard hidden in the tray when you sign in.",
+  hotkey: "Show window shortcut",
+  hotkeyHint: "Click and press a key combination (e.g. Ctrl+Shift+Space). Leave empty to disable; works while the window is hidden.",
+  hotkeyRecording: "Press keys…",
+  hotkeyEmpty: "Not set",
+  hotkeyClear: "Clear",
   advancedSettings: "Advanced settings",
   configPath: "Config file",
   openFolder: "Open folder",
@@ -210,6 +219,10 @@ const zh: typeof en = {
   projectTypeBinary: "可执行文件",
   projectTypeUnknown: "未识别",
 
+  quickAddTitle: "自动配置",
+  quickAddHint: "粘贴项目目录、启动脚本或可执行文件的路径，选择下面的入口即可一键添加卡片。",
+  quickAddAdded: "已添加「{name}」",
+
   portListening: "端口 {port} 监听中",
   portNotListening: "端口 {port} 未监听",
   openBrowser: "打开 http://localhost:{port}",
@@ -276,6 +289,11 @@ const zh: typeof en = {
   closeToTray: "关闭窗口后继续在托盘运行",
   launchAtLogin: "随系统启动",
   launchAtLoginHint: "登录系统时在托盘中静默启动，不弹窗。",
+  hotkey: "唤出窗口热键",
+  hotkeyHint: "点击后按下组合键（如 Ctrl+Shift+Space）；留空表示关闭。窗口隐藏时也能唤出。",
+  hotkeyRecording: "请按下组合键…",
+  hotkeyEmpty: "未设置",
+  hotkeyClear: "清除",
   advancedSettings: "高级设置",
   configPath: "配置文件",
   openFolder: "打开目录",
@@ -317,7 +335,7 @@ Config file on this machine: ${configPath}
 Reference files in the project root: docs/config.schema.json and docs/CONFIG.en.md / docs/CONFIG.zh-CN.md.
 
 Top level: { settings, items }.
-settings: language ("auto" | "en" | "zh-CN"), theme ("light" | "dark"), pollIntervalMs, closeToTray (boolean), launchAtLogin (boolean, starts hidden in the tray at login).
+settings: language ("auto" | "en" | "zh-CN"), theme ("light" | "dark"), pollIntervalMs, closeToTray (boolean), launchAtLogin (boolean, starts hidden in the tray at login), hotkey (global shortcut that shows the window, e.g. "Control+Shift+Space"; empty = off).
 
 EACH ITEM IS ONE SMALL CARD = ONE STATUS, controlled on its own. An item has:
 - id, name, icon (a lucide-react icon name), group ("network" | "development" | "other"), statusGroup (optional). Cards with the same non-empty statusGroup are nested under one program card — e.g. veee "running" + "proxy" use two cards with statusGroup "veee".

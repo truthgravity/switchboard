@@ -66,6 +66,8 @@ export interface Settings {
   pollIntervalMs: number;
   closeToTray: boolean;
   launchAtLogin: boolean;
+  /** Global shortcut that shows the window, e.g. "Control+Shift+Space". Empty = disabled. */
+  hotkey: string;
 }
 
 export interface AppConfig {

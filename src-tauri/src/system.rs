@@ -45,6 +45,38 @@ NODE_OPTIONS='--use-env-proxy' tsx watch src/backend/index.ts\n\
 
     #[cfg(unix)]
     #[test]
+    fn finds_the_process_listening_on_a_port() {
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let pids = listener_pids(port);
+        assert!(pids.contains(&std::process::id()), "pids = {:?}", pids);
+        drop(listener);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn command_check_falls_back_to_a_listening_port() {
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+
+        let mut item = Item::new("test-port-fallback", "test", "Server", "other", "command");
+        // `pgrep`-style checks miss `go run` because the compiled binary lives
+        // outside the project dir; the listening port must still report running.
+        item.command = Some("false".into());
+        item.port = Some(port);
+        let status = check_item(&item);
+        assert_eq!(status.state, "running");
+        assert!(status.detail.contains("listening"), "detail = {}", status.detail);
+
+        drop(listener);
+        let status = check_item(&item);
+        assert_eq!(status.state, "stopped");
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn start_item_captures_log_and_port() {
         use std::fs;
         let dir = std::env::temp_dir().join(format!("switchboard-start-{}", std::process::id()));
@@ -271,8 +303,18 @@ fn check_one(sys: &System, check: &Item) -> (bool, String, Option<String>) {
         "command" => match check.command.as_deref() {
             Some(cmd) => match run_shell(cmd) {
                 Ok(out) if out.status.success() => (true, "check passed".into(), None),
-                Ok(_) => (false, "check failed".into(), None),
-                Err(e) => (false, e.clone(), Some(e)),
+                _ => {
+                    // `go run` / `cargo run` execute a temporary binary whose
+                    // command line never contains the project directory, so a
+                    // path-based check can miss a live service. A configured
+                    // listening port is a reliable fallback.
+                    match check.port {
+                        Some(port) if port_open(port) => {
+                            (true, format!("port {} listening", port), None)
+                        }
+                        _ => (false, "check failed".into(), None),
+                    }
+                }
             },
             None => (false, "no command configured".into(), None),
         },
@@ -464,6 +506,82 @@ pub fn read_tail(path: &Path, max_bytes: u64) -> String {
         }
     }
     text
+}
+
+/// PIDs currently listening on local TCP `port` (via `lsof`, then `ss` on
+/// Unix; `netstat` on Windows).
+pub fn listener_pids(port: u16) -> Vec<u32> {
+    let mut pids: Vec<u32> = Vec::new();
+    #[cfg(unix)]
+    {
+        if let Ok(out) = Command::new("lsof")
+            .args(["-nP", &format!("-iTCP:{}", port), "-sTCP:LISTEN", "-t"])
+            .output()
+        {
+            if out.status.success() {
+                for line in String::from_utf8_lossy(&out.stdout).lines() {
+                    if let Ok(pid) = line.trim().parse::<u32>() {
+                        if !pids.contains(&pid) {
+                            pids.push(pid);
+                        }
+                    }
+                }
+            }
+        }
+        if pids.is_empty() {
+            if let Ok(out) = Command::new("ss")
+                .args(["-ltnpH", &format!("sport = :{}", port)])
+                .output()
+            {
+                if out.status.success() {
+                    let text = String::from_utf8_lossy(&out.stdout);
+                    for chunk in text.split("pid=").skip(1) {
+                        let digits: String = chunk
+                            .chars()
+                            .take_while(|c| c.is_ascii_digit())
+                            .collect();
+                        if let Ok(pid) = digits.parse::<u32>() {
+                            if !pids.contains(&pid) {
+                                pids.push(pid);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    #[cfg(windows)]
+    {
+        if let Ok(out) = Command::new("netstat").args(["-ano", "-p", "TCP"]).output() {
+            let text = String::from_utf8_lossy(&out.stdout);
+            let suffix = format!(":{}", port);
+            for line in text.lines() {
+                let cols: Vec<&str> = line.split_whitespace().collect();
+                if cols.len() >= 5
+                    && cols[1].ends_with(&suffix)
+                    && cols[3].eq_ignore_ascii_case("LISTENING")
+                {
+                    if let Ok(pid) = cols[4].parse::<u32>() {
+                        if pid > 0 && !pids.contains(&pid) {
+                            pids.push(pid);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    pids
+}
+
+/// Signals every process listening on `port`. Used as a fallback when a card's
+/// stop command cannot find the real process, e.g. `go run .` starts a temporary
+/// binary in the build cache whose command line has no project directory.
+pub fn kill_port_listeners(port: u16, force: bool) -> Vec<u32> {
+    let pids = listener_pids(port);
+    for pid in &pids {
+        let _ = kill_process(*pid, force);
+    }
+    pids
 }
 
 fn kill_process(pid: u32, force: bool) -> Result<(), String> {

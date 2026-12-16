@@ -35,6 +35,9 @@ pub struct Settings {
     pub close_to_tray: bool,
     #[serde(default = "default_true")]
     pub launch_at_login: bool,
+    /// Global shortcut that shows the window, e.g. "Control+Shift+Space". Empty = disabled.
+    #[serde(default)]
+    pub hotkey: String,
 }
 
 impl Default for Settings {
@@ -45,6 +48,7 @@ impl Default for Settings {
             poll_interval_ms: default_poll(),
             close_to_tray: true,
             launch_at_login: true,
+            hotkey: String::new(),
         }
     }
 }

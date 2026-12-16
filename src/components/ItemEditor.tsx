@@ -43,11 +43,11 @@ const PROJECT_KIND_LABEL: Record<string, MessageKey> = {
   unknown: "projectTypeUnknown",
 };
 
-function projectKindLabel(t: T, kind: string) {
+export function projectKindLabel(t: T, kind: string) {
   return t(PROJECT_KIND_LABEL[kind] ?? "projectTypeUnknown");
 }
 
-function commandKey(cmd: ProjectCommand) {
+export function commandKey(cmd: ProjectCommand) {
   return `${cmd.kind}:${cmd.script ?? cmd.label}`;
 }
 

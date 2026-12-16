@@ -15,7 +15,8 @@
         "theme": { "type": "string", "enum": ["light", "dark"], "default": "light" },
         "pollIntervalMs": { "type": "integer", "minimum": 500, "default": 2000 },
         "closeToTray": { "type": "boolean", "default": true },
-        "launchAtLogin": { "type": "boolean", "default": true, "description": "Create a login autostart entry that launches the app hidden in the tray." }
+        "launchAtLogin": { "type": "boolean", "default": true, "description": "Create a login autostart entry that launches the app hidden in the tray." },
+        "hotkey": { "type": "string", "default": "", "description": "Global shortcut that shows the window, e.g. Control+Shift+Space. Empty disables it." }
       }
     },
     "items": { "type": "array", "items": { "$ref": "#/definitions/item" } }
