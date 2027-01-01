@@ -18,7 +18,7 @@ Switchboard 只使用**一个 JSON 文件**，不使用数据库。
 
 ```json
 {
-  "settings": { "language": "auto", "theme": "light", "pollIntervalMs": 2000, "closeToTray": true, "launchAtLogin": true },
+  "settings": { "language": "auto", "theme": "light", "pollIntervalMs": 5000, "closeToTray": true, "launchAtLogin": true, "hotkey": "" },
   "items": [
     {
       "id": "veee-running", "name": "veee · 运行", "icon": "Shield", "group": "network", "statusGroup": "veee",
@@ -40,11 +40,12 @@ Switchboard 只使用**一个 JSON 文件**，不使用数据库。
 
 | 字段 | 取值 | 默认值 |
 | --- | --- | --- |
-| `language` | `auto`、`en`、`zh-CN` | `auto`（跟随系统） |
+| `language` | `en`、`zh-CN`、`es`、`auto`（跟随系统） | `en` |
 | `theme` | `light`、`dark` | `light` |
-| `pollIntervalMs` | 整数 ≥ 500 | `2000` |
+| `pollIntervalMs` | 整数 ≥ 500 | `5000` |
 | `closeToTray` | 布尔 | `true` |
 | `launchAtLogin` | 布尔 | `true`，登录系统时自动在托盘静默启动；关闭后删除自启动项 |
+| `hotkey` | 全局快捷键字符串，如 `Control+Shift+Space` | `""`（关闭），按下后唤出主窗口 |
 
 ### 卡片字段
 
@@ -65,7 +66,7 @@ Switchboard 只使用**一个 JSON 文件**，不使用数据库。
 | `how` | 判断**这张卡片**状态的依据，见下表。 |
 | `process` | `process` / `processPort` 用的进程名（忽略大小写的子串匹配）。 |
 | `port` | `port` / `processPort` / `proxy` 用的本地 TCP 端口。 |
-| `command` | `command` 用的 shell 命令，退出码 `0` 为运行中。 |
+| `command` | `command` 用的 shell 命令，退出码 `0` 为运行中；若同时配置了 `port`，端口在监听也算运行中。 |
 | `url` | `http` 用的网址（2xx 为运行中）或 `proxy` 的测试目标。 |
 | `container` | `container` 用的 Docker 容器名或 ID。 |
 | `pidFile` | `pidfile` 用的 PID 文件。 |
@@ -79,12 +80,12 @@ Switchboard 只使用**一个 JSON 文件**，不使用数据库。
 | `process` | 存在这个名字的进程 | `process` |
 | `port` | `127.0.0.1:<port>` 可以连接 | `port` |
 | `processPort` | 上面两条都满足 | `process`、`port` |
-| `command` | 命令退出码为 `0` | `command` |
+| `command` | 命令退出码为 `0`，或配置的端口正在监听 | `command`、`port`（可选） |
 | `http` | 网址返回 HTTP 2xx（通过 `curl`） | `url` |
 | `proxy` | 本地代理真的能转发 CONNECT/GET 请求 | `port`、`url` |
 | `container` | `docker inspect` 返回 `running` | `container` |
 | `pidfile` | 文件里的 PID 仍存活 | `pidFile` |
-| `tailscale` | `tailscale status --json` 为 Running 且无健康告警 | 无需额外字段 |
+| `tailscale` | `tailscale status --json` 的 `BackendState` 为 `Running`（`Health` 告警只作提示展示，不判为停止） | 无需额外字段 |
 
 ## 给 AI agent
 

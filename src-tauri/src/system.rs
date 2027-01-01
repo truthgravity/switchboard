@@ -15,6 +15,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn tailscale_running_with_health_warning_is_still_connected() {
+        let out = br#"{"BackendState":"Running","Health":["Tailscale can't reach the configured DNS servers."]}"#;
+        assert_eq!(
+            parse_tailscale_status(out).unwrap().as_deref(),
+            Some("Tailscale can't reach the configured DNS servers.")
+        );
+
+        let out = br#"{"BackendState":"Running","Health":[]}"#;
+        assert_eq!(parse_tailscale_status(out).unwrap(), None);
+
+        let out = br#"{"BackendState":"Stopped","Health":[]}"#;
+        assert_eq!(parse_tailscale_status(out).unwrap_err(), "tailscale: Stopped");
+    }
+
+    #[test]
     fn extracts_port_from_common_dev_server_logs() {
         assert_eq!(extract_port("➜  Local:   http://localhost:5173/"), Some(5173));
         assert_eq!(extract_port("ready - started server on 0.0.0.0:3000"), Some(3000));
@@ -41,6 +56,38 @@ NODE_OPTIONS='--use-env-proxy' tsx watch src/backend/index.ts\n\
             Some(30001),
             "bare 'on <port>' should be recognized"
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn finds_the_process_listening_on_a_port() {
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let pids = listener_pids(port);
+        assert!(pids.contains(&std::process::id()), "pids = {:?}", pids);
+        drop(listener);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn command_check_falls_back_to_a_listening_port() {
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+
+        let mut item = Item::new("test-port-fallback", "test", "Server", "other", "command");
+        // `pgrep`-style checks miss `go run` because the compiled binary lives
+        // outside the project dir; the listening port must still report running.
+        item.command = Some("false".into());
+        item.port = Some(port);
+        let status = check_item(&item);
+        assert_eq!(status.state, "running");
+        assert!(status.detail.contains("listening"), "detail = {}", status.detail);
+
+        drop(listener);
+        let status = check_item(&item);
+        assert_eq!(status.state, "stopped");
     }
 
     #[cfg(unix)]
@@ -208,7 +255,33 @@ fn http_ok(url: &str) -> Result<(), String> {
     }
 }
 
-fn tailscale_ok() -> Result<(), String> {
+fn parse_tailscale_status(stdout: &[u8]) -> Result<Option<String>, String> {
+    let value: serde_json::Value =
+        serde_json::from_slice(stdout).map_err(|_| "bad tailscale status".to_string())?;
+    let backend = value.get("BackendState").and_then(|v| v.as_str()).unwrap_or("");
+    if backend != "Running" {
+        return Err(format!(
+            "tailscale: {}",
+            if backend.is_empty() { "not running" } else { backend }
+        ));
+    }
+    // Health 告警（如 systemd-resolved 环境下的 DNS 提示）不代表未连接，
+    // 仅作为提示返回，不把卡片判成已停止。
+    let warning = value
+        .get("Health")
+        .and_then(|v| v.as_array())
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|v| v.as_str())
+                .collect::<Vec<_>>()
+                .join("; ")
+        })
+        .filter(|s| !s.is_empty());
+    Ok(warning)
+}
+
+fn tailscale_ok() -> Result<Option<String>, String> {
     let out = Command::new("tailscale")
         .args(["status", "--json"])
         .output()
@@ -216,19 +289,7 @@ fn tailscale_ok() -> Result<(), String> {
     if !out.status.success() {
         return Err("tailscale is not connected".into());
     }
-    let value: serde_json::Value =
-        serde_json::from_slice(&out.stdout).map_err(|_| "bad tailscale status".to_string())?;
-    let backend = value.get("BackendState").and_then(|v| v.as_str()).unwrap_or("");
-    let unhealthy = value
-        .get("Health")
-        .and_then(|v| v.as_array())
-        .map(|a| !a.is_empty())
-        .unwrap_or(false);
-    if backend == "Running" && !unhealthy {
-        Ok(())
-    } else {
-        Err(format!("tailscale: {}", if backend.is_empty() { "not running" } else { backend }))
-    }
+    parse_tailscale_status(&out.stdout)
 }
 
 fn container_ok(container: &str) -> Result<(), String> {
@@ -271,8 +332,18 @@ fn check_one(sys: &System, check: &Item) -> (bool, String, Option<String>) {
         "command" => match check.command.as_deref() {
             Some(cmd) => match run_shell(cmd) {
                 Ok(out) if out.status.success() => (true, "check passed".into(), None),
-                Ok(_) => (false, "check failed".into(), None),
-                Err(e) => (false, e.clone(), Some(e)),
+                _ => {
+                    // `go run` / `cargo run` execute a temporary binary whose
+                    // command line never contains the project directory, so a
+                    // path-based check can miss a live service. A configured
+                    // listening port is a reliable fallback.
+                    match check.port {
+                        Some(port) if port_open(port) => {
+                            (true, format!("port {} listening", port), None)
+                        }
+                        _ => (false, "check failed".into(), None),
+                    }
+                }
             },
             None => (false, "no command configured".into(), None),
         },
@@ -308,7 +379,8 @@ fn check_one(sys: &System, check: &Item) -> (bool, String, Option<String>) {
             None => (false, "no PID file configured".into(), None),
         },
         "tailscale" => match tailscale_ok() {
-            Ok(()) => (true, "tailscale connected".into(), None),
+            Ok(None) => (true, "tailscale connected".into(), None),
+            Ok(Some(warning)) => (true, format!("tailscale connected; warning: {}", warning), None),
             Err(e) => (false, e.clone(), Some(e)),
         },
         _ => (false, "unknown check method".into(), None),
@@ -317,7 +389,13 @@ fn check_one(sys: &System, check: &Item) -> (bool, String, Option<String>) {
 
 pub fn check_item(item: &Item) -> ItemStatus {
     let sys = System::new_all();
-    let (ok, detail, error) = check_one(&sys, item);
+    check_item_with(&sys, item)
+}
+
+/// Like [`check_item`], but reuses an already-refreshed process snapshot.
+/// The poller builds one `System` per round for all cards.
+pub fn check_item_with(sys: &System, item: &Item) -> ItemStatus {
+    let (ok, detail, error) = check_one(sys, item);
     let listening = item.port.map(port_open);
     ItemStatus {
         id: item.id.clone(),
@@ -464,6 +542,82 @@ pub fn read_tail(path: &Path, max_bytes: u64) -> String {
         }
     }
     text
+}
+
+/// PIDs currently listening on local TCP `port` (via `lsof`, then `ss` on
+/// Unix; `netstat` on Windows).
+pub fn listener_pids(port: u16) -> Vec<u32> {
+    let mut pids: Vec<u32> = Vec::new();
+    #[cfg(unix)]
+    {
+        if let Ok(out) = Command::new("lsof")
+            .args(["-nP", &format!("-iTCP:{}", port), "-sTCP:LISTEN", "-t"])
+            .output()
+        {
+            if out.status.success() {
+                for line in String::from_utf8_lossy(&out.stdout).lines() {
+                    if let Ok(pid) = line.trim().parse::<u32>() {
+                        if !pids.contains(&pid) {
+                            pids.push(pid);
+                        }
+                    }
+                }
+            }
+        }
+        if pids.is_empty() {
+            if let Ok(out) = Command::new("ss")
+                .args(["-ltnpH", &format!("sport = :{}", port)])
+                .output()
+            {
+                if out.status.success() {
+                    let text = String::from_utf8_lossy(&out.stdout);
+                    for chunk in text.split("pid=").skip(1) {
+                        let digits: String = chunk
+                            .chars()
+                            .take_while(|c| c.is_ascii_digit())
+                            .collect();
+                        if let Ok(pid) = digits.parse::<u32>() {
+                            if !pids.contains(&pid) {
+                                pids.push(pid);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    #[cfg(windows)]
+    {
+        if let Ok(out) = Command::new("netstat").args(["-ano", "-p", "TCP"]).output() {
+            let text = String::from_utf8_lossy(&out.stdout);
+            let suffix = format!(":{}", port);
+            for line in text.lines() {
+                let cols: Vec<&str> = line.split_whitespace().collect();
+                if cols.len() >= 5
+                    && cols[1].ends_with(&suffix)
+                    && cols[3].eq_ignore_ascii_case("LISTENING")
+                {
+                    if let Ok(pid) = cols[4].parse::<u32>() {
+                        if pid > 0 && !pids.contains(&pid) {
+                            pids.push(pid);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    pids
+}
+
+/// Signals every process listening on `port`. Used as a fallback when a card's
+/// stop command cannot find the real process, e.g. `go run .` starts a temporary
+/// binary in the build cache whose command line has no project directory.
+pub fn kill_port_listeners(port: u16, force: bool) -> Vec<u32> {
+    let pids = listener_pids(port);
+    for pid in &pids {
+        let _ = kill_process(*pid, force);
+    }
+    pids
 }
 
 fn kill_process(pid: u32, force: bool) -> Result<(), String> {

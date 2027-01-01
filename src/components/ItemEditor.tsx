@@ -6,7 +6,7 @@ import type { LucideIcon } from "lucide-react";
 import { api } from "../api";
 import { Modal } from "./Modal";
 import { IconPicker } from "./IconPicker";
-import type { MessageKey, createT } from "../i18n";
+import type { Lang, MessageKey, createT } from "../i18n";
 import type { How, Item, ItemLog, ProjectCommand, ProjectInfo } from "../types";
 
 type T = ReturnType<typeof createT>;
@@ -43,11 +43,11 @@ const PROJECT_KIND_LABEL: Record<string, MessageKey> = {
   unknown: "projectTypeUnknown",
 };
 
-function projectKindLabel(t: T, kind: string) {
+export function projectKindLabel(t: T, kind: string) {
   return t(PROJECT_KIND_LABEL[kind] ?? "projectTypeUnknown");
 }
 
-function commandKey(cmd: ProjectCommand) {
+export function commandKey(cmd: ProjectCommand) {
   return `${cmd.kind}:${cmd.script ?? cmd.label}`;
 }
 
@@ -69,13 +69,14 @@ interface Props {
   isNew: boolean;
   items: Item[];
   templates: Item[];
+  lang: Lang;
   t: T;
   onClose: () => void;
   onSave: (item: Item) => void;
   onDelete?: () => void;
 }
 
-export function ItemEditor({ item, isNew, items, templates, t, onClose, onSave, onDelete }: Props) {
+export function ItemEditor({ item, isNew, items, templates, lang, t, onClose, onSave, onDelete }: Props) {
   const [draft, setDraft] = useState<Item>(item);
   const [tab, setTab] = useState<"basic" | "json" | "log">("basic");
   const [jsonText, setJsonText] = useState(JSON.stringify(item, null, 2));
@@ -452,7 +453,7 @@ export function ItemEditor({ item, isNew, items, templates, t, onClose, onSave, 
 
           <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label={t("name")}>
-              <input className="input" value={draft.name} placeholder="veee · 连接" onChange={(e) => patch({ name: e.target.value })} />
+              <input className="input" value={draft.name} placeholder={t("namePlaceholder")} onChange={(e) => patch({ name: e.target.value })} />
             </Field>
             <Field label={t("group")}>
               <input
@@ -490,7 +491,7 @@ export function ItemEditor({ item, isNew, items, templates, t, onClose, onSave, 
             <p className="text-[11px] text-slate-400">{t("statusGroupHint")}</p>
           </div>
 
-          <IconPicker value={draft.icon} onChange={(icon) => patch({ icon })} t={t} />
+          <IconPicker value={draft.icon} onChange={(icon) => patch({ icon })} lang={lang} t={t} />
 
           <section>
             <p className="label">{t("howTitle")}</p>

@@ -69,12 +69,12 @@ export function ItemTile({ item, status, t, busy, displayName, nested, onToggle,
         <p className={`truncate font-semibold ${nested ? "text-[13px]" : "text-sm"}`}>
           {displayName ?? item.name}
         </p>
-        <div className="mt-0.5 flex items-center gap-1.5">
+        <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
           <span
-            className={`h-1.5 w-1.5 rounded-full ${running ? "bg-emerald-500" : "bg-slate-400"}`}
+            className={`h-1.5 w-1.5 shrink-0 rounded-full ${running ? "bg-emerald-500" : "bg-slate-400"}`}
           />
           <span
-            className={`text-[11px] font-medium ${running ? "text-emerald-600" : "text-slate-400"}`}
+            className={`whitespace-nowrap text-[11px] font-medium ${running ? "text-emerald-600" : "text-slate-400"}`}
           >
             {running ? t("running") : t("stopped")}
           </span>

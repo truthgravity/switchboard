@@ -27,6 +27,7 @@ export const api = {
   stopItem: (id: string) => invoke<ItemStatus>("stop_item", { id }),
   checkItem: (id: string) => invoke<ItemStatus>("check_item", { id }),
   checkAll: () => invoke<Record<string, ItemStatus>>("check_all"),
+  refreshNow: () => invoke<void>("refresh_now"),
   openConfigDir: () => invoke<void>("open_config_dir"),
   openUrl: (url: string) => invoke<void>("open_url", { url }),
 };

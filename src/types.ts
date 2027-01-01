@@ -66,6 +66,8 @@ export interface Settings {
   pollIntervalMs: number;
   closeToTray: boolean;
   launchAtLogin: boolean;
+  /** Global shortcut that shows the window, e.g. "Control+Shift+Space". Empty = disabled. */
+  hotkey: string;
 }
 
 export interface AppConfig {
@@ -87,6 +89,13 @@ export interface Bootstrap {
   config: AppConfig;
   statuses: Record<string, ItemStatus>;
   configPath: string;
+  polling: boolean;
+  foreground: boolean;
+}
+
+export interface PollState {
+  polling: boolean;
+  foreground: boolean;
 }
 
 export interface ItemLog {

@@ -1,15 +1,39 @@
-use crate::AppState;
+use crate::{config, AppState};
 use std::sync::Arc;
 use tauri::menu::{IsMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{App, Emitter, Manager, Runtime};
 
+fn tr<'a>(lang: &str, en: &'a str, zh: &'a str, es: &'a str) -> &'a str {
+    match lang {
+        "zh-CN" => zh,
+        "es" => es,
+        _ => en,
+    }
+}
+
 fn build_menu<R: Runtime>(
     manager: &impl Manager<R>,
     state: &AppState,
 ) -> Result<Menu<R>, tauri::Error> {
-    let show = MenuItem::with_id(manager, "show", "打开面板", true, None::<&str>)?;
-    let refresh = MenuItem::with_id(manager, "refresh", "立即刷新", true, None::<&str>)?;
+    let lang = {
+        let cfg = state.config.lock().unwrap();
+        config::resolve_lang(&cfg.settings.language)
+    };
+    let show = MenuItem::with_id(
+        manager,
+        "show",
+        tr(lang, "Open dashboard", "打开面板", "Abrir panel"),
+        true,
+        None::<&str>,
+    )?;
+    let refresh = MenuItem::with_id(
+        manager,
+        "refresh",
+        tr(lang, "Refresh now", "立即刷新", "Actualizar ahora"),
+        true,
+        None::<&str>,
+    )?;
     let separator = PredefinedMenuItem::separator(manager)?;
 
     // Snapshot first: building menu items dispatches to the main thread, so we
@@ -34,9 +58,9 @@ fn build_menu<R: Runtime>(
 
     for group in &group_order {
         let label = match group.as_str() {
-            "network" => "网络",
-            "development" => "开发",
-            "other" => "其他",
+            "network" => tr(lang, "Network", "网络", "Red"),
+            "development" => tr(lang, "Development", "开发", "Desarrollo"),
+            "other" => tr(lang, "Other", "其他", "Otros"),
             other => other,
         };
         service_items.push(MenuItem::with_id(
@@ -49,7 +73,11 @@ fn build_menu<R: Runtime>(
         for item in &buckets[group] {
             let running = statuses.get(&item.id).map(|s| s.state == "running").unwrap_or(false);
             let mark = if running { "●" } else { "○" };
-            let action = if running { "结束" } else { "开启" };
+            let action = if running {
+                tr(lang, "Stop", "结束", "Detener")
+            } else {
+                tr(lang, "Start", "开启", "Iniciar")
+            };
             service_items.push(MenuItem::with_id(
                 manager,
                 format!("item:{}", item.id),
@@ -61,7 +89,13 @@ fn build_menu<R: Runtime>(
     }
 
     let separator2 = PredefinedMenuItem::separator(manager)?;
-    let quit = MenuItem::with_id(manager, "quit", "退出 Switchboard", true, None::<&str>)?;
+    let quit = MenuItem::with_id(
+        manager,
+        "quit",
+        tr(lang, "Quit Switchboard", "退出 Switchboard", "Salir de Switchboard"),
+        true,
+        None::<&str>,
+    )?;
 
     let mut refs: Vec<&dyn IsMenuItem<R>> = vec![&show, &refresh, &separator];
     for item in &service_items {
@@ -75,14 +109,19 @@ fn build_menu<R: Runtime>(
 fn signature(state: &AppState) -> String {
     let cfg = state.config.lock().unwrap();
     let statuses = state.statuses.lock().unwrap();
-    cfg.items
-        .iter()
-        .map(|s| {
-            let st = statuses.get(&s.id).map(|x| x.state.as_str()).unwrap_or("");
-            format!("{}:{}:{}", s.group, s.id, st)
-        })
-        .collect::<Vec<_>>()
-        .join("|")
+    let lang = config::resolve_lang(&cfg.settings.language);
+    format!(
+        "{}|{}",
+        lang,
+        cfg.items
+            .iter()
+            .map(|s| {
+                let st = statuses.get(&s.id).map(|x| x.state.as_str()).unwrap_or("");
+                format!("{}:{}:{}", s.group, s.id, st)
+            })
+            .collect::<Vec<_>>()
+            .join("|")
+    )
 }
 
 fn toggle(id: &str, state: &AppState) {
@@ -158,7 +197,9 @@ pub fn setup(app: &mut App, state: Arc<AppState>) -> Result<(), Box<dyn std::err
                     }
                 }
                 "refresh" => {
-                    let _ = app.emit("refresh-requested", ());
+                    if let Some(state) = app.try_state::<Arc<AppState>>() {
+                        state.trigger_poll();
+                    }
                 }
                 "quit" => app.exit(0),
                 _ => {

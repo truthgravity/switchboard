@@ -1,24 +1,26 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { ICON_LIST, iconFor } from "../icons";
-import type { createT } from "../i18n";
+import { iconFor, iconLabels } from "../icons";
+import type { Lang, createT } from "../i18n";
 
 type T = ReturnType<typeof createT>;
 
 interface Props {
   value: string;
   onChange: (name: string) => void;
+  lang: Lang;
   t: T;
 }
 
-export function IconPicker({ value, onChange, t }: Props) {
+export function IconPicker({ value, onChange, lang, t }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const Current = iconFor(value);
-  const list = ICON_LIST.filter(
+  const q = query.trim().toLowerCase();
+  const list = iconLabels(lang).filter(
     (item) =>
-      item.name.toLowerCase().includes(query.toLowerCase()) ||
-      item.label.includes(query),
+      item.name.toLowerCase().includes(q) ||
+      item.label.toLowerCase().includes(q),
   );
 
   return (

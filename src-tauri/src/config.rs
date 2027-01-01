@@ -3,9 +3,9 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use tauri::Manager;
 
-fn default_auto() -> String { "auto".into() }
+fn default_language() -> String { "en".into() }
 fn default_light() -> String { "light".into() }
-fn default_poll() -> u64 { 2000 }
+fn default_poll() -> u64 { 5000 }
 fn default_true() -> bool { true }
 fn default_group() -> String { "other".into() }
 fn default_how() -> String { "process".into() }
@@ -25,7 +25,7 @@ pub struct AppConfig {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
-    #[serde(default = "default_auto")]
+    #[serde(default = "default_language")]
     pub language: String,
     #[serde(default = "default_light")]
     pub theme: String,
@@ -35,16 +35,20 @@ pub struct Settings {
     pub close_to_tray: bool,
     #[serde(default = "default_true")]
     pub launch_at_login: bool,
+    /// Global shortcut that shows the window, e.g. "Control+Shift+Space". Empty = disabled.
+    #[serde(default)]
+    pub hotkey: String,
 }
 
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            language: default_auto(),
+            language: default_language(),
             theme: default_light(),
             poll_interval_ms: default_poll(),
             close_to_tray: true,
             launch_at_login: true,
+            hotkey: String::new(),
         }
     }
 }
@@ -133,14 +137,30 @@ impl Item {
     }
 }
 
-pub fn template_items() -> Vec<Item> {
-    let mut running = Item::new("veee-running", "veee · 运行", "Shield", "network", "process");
+/// Resolves the configured language code to a supported UI locale.
+/// `auto` and unknown values fall back to English (the default language).
+pub fn resolve_lang(setting: &str) -> &'static str {
+    match setting {
+        "zh-CN" => "zh-CN",
+        "es" => "es",
+        _ => "en",
+    }
+}
+
+pub fn template_items(language: &str) -> Vec<Item> {
+    let (running_label, connection_label, node_label, docker_label) = match resolve_lang(language) {
+        "zh-CN" => ("veee · 运行", "veee · 连接", "Node.js 程序", "Docker 容器"),
+        "es" => ("veee · En ejecución", "veee · Conexión", "Aplicación Node.js", "Contenedor Docker"),
+        _ => ("veee · Running", "veee · Connection", "Node.js app", "Docker container"),
+    };
+
+    let mut running = Item::new("veee-running", running_label, "Shield", "network", "process");
     running.status_group = Some("veee".into());
     running.process = Some("veee".into());
     running.start = Some("veee".into());
     running.stop = Some("pkill -f veee".into());
 
-    let mut connection = Item::new("veee-connection", "veee · 连接", "Shield", "network", "proxy");
+    let mut connection = Item::new("veee-connection", connection_label, "Shield", "network", "proxy");
     connection.status_group = Some("veee".into());
     connection.port = Some(7890);
     connection.url = Some("https://www.google.com/generate_204".into());
@@ -151,13 +171,13 @@ pub fn template_items() -> Vec<Item> {
     tailscale.start = Some("sudo tailscale up".into());
     tailscale.stop = Some("sudo tailscale down".into());
 
-    let mut node = Item::new("node-api", "Node.js 程序", "Code2", "development", "processPort");
+    let mut node = Item::new("node-api", node_label, "Code2", "development", "processPort");
     node.process = Some("node".into());
     node.port = Some(3000);
     node.start = Some("npm start".into());
     node.stop = Some("pkill -f 'node.*server.js'".into());
 
-    let mut docker = Item::new("docker-app", "Docker 容器", "Container", "development", "container");
+    let mut docker = Item::new("docker-app", docker_label, "Container", "development", "container");
     docker.container = Some("my-app".into());
     docker.start = Some("docker start my-app".into());
     docker.stop = Some("docker stop my-app".into());
@@ -169,7 +189,7 @@ impl Default for AppConfig {
     fn default() -> Self {
         Self {
             settings: Settings::default(),
-            items: template_items(),
+            items: template_items("en"),
         }
     }
 }
@@ -197,10 +217,21 @@ pub fn migrate(value: &mut Value) -> bool {
         return false;
     };
 
+    let lang = value
+        .get("settings")
+        .and_then(|s| s.get("language"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("en");
+    let (service_fallback, running_label, connection_label) = match resolve_lang(lang) {
+        "zh-CN" => ("服务", "运行", "连接"),
+        "es" => ("Servicio", "En ejecución", "Conexión"),
+        _ => ("Service", "Running", "Connection"),
+    };
+
     let mut items: Vec<Value> = Vec::new();
     for svc in array {
         let Some(obj) = svc.as_object() else { continue };
-        let name = str_field(svc, "name").unwrap_or_else(|| "服务".into());
+        let name = str_field(svc, "name").unwrap_or_else(|| service_fallback.into());
         let icon_raw = str_field(svc, "icon").unwrap_or_default();
         let icon = if icon_raw.is_empty() {
             "Server".to_string()
@@ -266,12 +297,12 @@ pub fn migrate(value: &mut Value) -> bool {
             let url = str_field(&flat, "url");
             if how == "proxy" {
                 if process.is_some() {
-                    checks.push(json!({ "id": "running", "label": "运行", "how": "process", "process": process }));
+                    checks.push(json!({ "id": "running", "label": running_label, "how": "process", "process": process }));
                 }
-                checks.push(json!({ "id": "connection", "label": "连接", "how": "proxy", "port": port, "url": url }));
+                checks.push(json!({ "id": "connection", "label": connection_label, "how": "proxy", "port": port, "url": url }));
             } else {
                 checks.push(json!({
-                    "id": "running", "label": "运行", "how": how,
+                    "id": "running", "label": running_label, "how": how,
                     "process": process, "port": port,
                     "command": str_field(&flat, "command"),
                     "url": url,
@@ -281,13 +312,13 @@ pub fn migrate(value: &mut Value) -> bool {
             }
         }
         if checks.is_empty() {
-            checks.push(json!({ "id": "running", "label": "运行", "how": "process" }));
+            checks.push(json!({ "id": "running", "label": running_label, "how": "process" }));
         }
         let check_count = checks.len();
 
         for check in checks {
             let check_id = str_field(&check, "id").unwrap_or_else(|| "running".into());
-            let label = str_field(&check, "label").unwrap_or_else(|| "运行".into());
+            let label = str_field(&check, "label").unwrap_or_else(|| running_label.into());
             let item_name = if check_count == 1 { name.clone() } else { format!("{} · {}", name, label) };
             let status_group = (check_count > 1).then(|| name.clone());
             let id = if check_count == 1 {

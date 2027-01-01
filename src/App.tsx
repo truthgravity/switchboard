@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AlertTriangle, LayoutGrid, LoaderCircle, Plus, RefreshCw, Settings as SettingsIcon, Sparkles, ToggleRight, X } from "lucide-react";
 import { api } from "./api";
+import { HeightGroupedGrid } from "./components/HeightGroupedGrid";
 import { ItemTile } from "./components/ItemTile";
 import { StatusGroupCard } from "./components/StatusGroupCard";
 import { StatusGroupDetail } from "./components/StatusGroupDetail";
 import { ItemEditor } from "./components/ItemEditor";
+import { QuickAdd } from "./components/QuickAdd";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { aiPrompt, createT, detectLang, groupLabel } from "./i18n";
-import { emptyItem, type AppConfig, type Item, type ItemStatus } from "./types";
+import { emptyItem, type AppConfig, type Item, type ItemStatus, type PollState } from "./types";
 
 async function copyText(text: string) {
   try {
@@ -63,9 +65,16 @@ export default function App() {
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
   const [detailName, setDetailName] = useState<string | null>(null);
   const [toast, setToast] = useState("");
+  const [polling, setPolling] = useState(false);
+  const [foreground, setForeground] = useState(false);
+  const [waitTick, setWaitTick] = useState(0);
+  const refreshPending = useRef(false);
+  const refreshSawPolling = useRef(false);
 
-  const lang = detectLang(config?.settings.language ?? "auto");
+  const lang = detectLang(config?.settings.language ?? "en");
   const t = createT(lang);
+  const tRef = useRef(t);
+  tRef.current = t;
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -78,8 +87,9 @@ export default function App() {
         const boot = await api.bootstrap();
         setConfig(boot.config);
         setStatuses(boot.statuses);
+        setPolling(boot.polling);
+        setForeground(boot.foreground);
         setConfigPath(boot.configPath);
-        setTemplates(await api.templates());
       } catch (e) {
         setLoadError(String(e));
       } finally {
@@ -93,17 +103,45 @@ export default function App() {
     (async () => {
       offs.push(await listen<Record<string, ItemStatus>>("item-statuses", (e) => setStatuses(e.payload)));
       offs.push(await listen<AppConfig>("config-changed", (e) => setConfig(e.payload)));
-      offs.push(await listen("refresh-requested", () => {
-        api.checkAll().then(setStatuses).catch(() => {});
-      }));
+      offs.push(
+        await listen<PollState>("poll-state", (e) => {
+          setPolling(e.payload.polling);
+          setForeground(e.payload.foreground);
+          if (e.payload.polling) {
+            if (refreshPending.current) refreshSawPolling.current = true;
+          } else if (refreshPending.current && refreshSawPolling.current) {
+            refreshPending.current = false;
+            refreshSawPolling.current = false;
+            showToast(tRef.current("toastRefreshed"));
+          }
+        }),
+      );
     })();
     return () => offs.forEach((off) => off());
   }, []);
+
+  // While the window is in the foreground and waiting for the next round,
+  // rotate the refresh icon by 30° clockwise every second.
+  useEffect(() => {
+    if (!foreground || polling) return;
+    const timer = window.setInterval(() => setWaitTick((n) => n + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [foreground, polling]);
+
+  useEffect(() => {
+    if (polling) setWaitTick(0);
+  }, [polling]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = config?.settings.theme ?? "light";
     document.documentElement.lang = lang;
   }, [config?.settings.theme, lang]);
+
+  const languageSetting = config?.settings.language;
+  useEffect(() => {
+    if (!languageSetting) return;
+    api.templates().then(setTemplates).catch(() => {});
+  }, [languageSetting]);
 
   /** Let the window close through the normal path (hide to tray or exit, per settings). */
   const closeWindow = useCallback(() => {
@@ -144,9 +182,14 @@ export default function App() {
 
   const refresh = useCallback(async () => {
     try {
-      setStatuses(await api.checkAll());
-      showToast(t("toastRefreshed"));
+      refreshPending.current = true;
+      refreshSawPolling.current = false;
+      // Wakes the backend poller: the round starts immediately and the
+      // "poll-state" events drive the spinner and the completion toast.
+      await api.refreshNow();
     } catch (e) {
+      refreshPending.current = false;
+      refreshSawPolling.current = false;
       showToast(t("toastError", { msg: String(e) }));
     }
   }, [showToast, t]);
@@ -204,6 +247,19 @@ export default function App() {
       }
     } catch (e) {
       showToast(t("toastError", { msg: String(e) }));
+    }
+  };
+
+  /** Adds a card produced by the homepage auto-setup, then checks its status. */
+  const quickAdd = async (item: Item) => {
+    const cfg = await api.saveItem(item);
+    setConfig(cfg);
+    showToast(t("quickAddAdded", { name: item.name }));
+    try {
+      const status = await api.checkItem(item.id);
+      setStatuses((prev) => ({ ...prev, [item.id]: status }));
+    } catch {
+      /* the poller will pick it up */
     }
   };
 
@@ -266,8 +322,18 @@ export default function App() {
             <button className="btn-ghost !px-2.5" title={t("copyPrompt")} onClick={copyPrompt}>
               <Sparkles size={17} />
             </button>
-            <button className="btn-ghost !px-2.5" title={t("refresh")} onClick={refresh}>
-              <RefreshCw size={17} />
+            <button
+              className="btn-ghost !px-2.5"
+              title={polling ? t("refreshing") : foreground ? t("refresh") : t("refreshPaused")}
+              aria-label={t("refresh")}
+              aria-busy={polling}
+              onClick={refresh}
+            >
+              <RefreshCw
+                size={17}
+                className={polling ? "animate-spin" : foreground ? "transition-transform duration-300 ease-out" : undefined}
+                style={polling ? undefined : { transform: `rotate(${(waitTick % 12) * 30}deg)` }}
+              />
             </button>
             <button className="btn-ghost !px-2.5" title={t("settings")} onClick={() => setPanel("settings")}>
               <SettingsIcon size={18} />
@@ -296,6 +362,8 @@ export default function App() {
           </div>
         </div>
 
+        <QuickAdd items={items} t={t} onAdd={quickAdd} />
+
         {grouped.length === 0 ? (
           <div className="card flex flex-col items-center justify-center gap-4 py-24 text-center">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-500 dark:bg-indigo-500/10">
@@ -319,7 +387,7 @@ export default function App() {
                     {entries.reduce((n, e) => n + (e.kind === "item" ? 1 : e.items.length), 0)}
                   </span>
                 </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <HeightGroupedGrid>
                   {entries.map((entry) =>
                     entry.kind === "statusGroup" ? (
                       <StatusGroupCard
@@ -345,7 +413,7 @@ export default function App() {
                       />
                     ),
                   )}
-                </div>
+                </HeightGroupedGrid>
               </section>
             ))}
           </div>
@@ -358,6 +426,7 @@ export default function App() {
           isNew={isNew}
           items={items}
           templates={templates}
+          lang={lang}
           t={t}
           onClose={() => setPanel("none")}
           onSave={saveItem}
@@ -391,6 +460,7 @@ export default function App() {
               setConfig(await api.updateSettings(settings));
             } catch (e) {
               showToast(t("toastError", { msg: String(e) }));
+              throw e;
             }
           }}
           onOpenFolder={() => api.openConfigDir().catch((e) => showToast(String(e)))}

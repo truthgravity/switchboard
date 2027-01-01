@@ -1,4 +1,4 @@
-export type Lang = "en" | "zh-CN";
+export type Lang = "en" | "zh-CN" | "es";
 
 const en = {
   overview: "Overview",
@@ -9,6 +9,8 @@ const en = {
   emptyTitle: "Nothing here yet",
   emptyDesc: "Start from an example below, or let an AI agent write your config.",
   refresh: "Refresh",
+  refreshing: "Refreshing…",
+  refreshPaused: "Refresh (paused while in background)",
   settings: "Settings",
   closeWindow: "Close window (Super+W)",
   edit: "Edit service",
@@ -36,6 +38,7 @@ const en = {
   groupDetailHint: "Click a status to edit it. Deleting removes every status in this group.",
 
   name: "Name",
+  namePlaceholder: "veee · Running",
   icon: "Icon",
   group: "Group",
   statusGroup: "Status group",
@@ -67,6 +70,10 @@ const en = {
   projectTypeScript: "Script",
   projectTypeBinary: "Binary",
   projectTypeUnknown: "Unknown",
+
+  quickAddTitle: "Auto setup",
+  quickAddHint: "Paste a project directory, a startup script or a binary. Pick an entry to add the card in one click.",
+  quickAddAdded: "Added “{name}”",
 
   portListening: "Port {port} listening",
   portNotListening: "Port {port} not listening",
@@ -134,6 +141,11 @@ const en = {
   closeToTray: "Keep running in tray when window is closed",
   launchAtLogin: "Launch at login",
   launchAtLoginHint: "Start Switchboard hidden in the tray when you sign in.",
+  hotkey: "Show window shortcut",
+  hotkeyHint: "Click and press a key combination (e.g. Ctrl+Shift+Space). Leave empty to disable; works while the window is hidden.",
+  hotkeyRecording: "Press keys…",
+  hotkeyEmpty: "Not set",
+  hotkeyClear: "Clear",
   advancedSettings: "Advanced settings",
   configPath: "Config file",
   openFolder: "Open folder",
@@ -151,6 +163,8 @@ const zh: typeof en = {
   emptyTitle: "还没有服务",
   emptyDesc: "从下面的示例开始，或者让 AI agent 帮你写配置。",
   refresh: "刷新",
+  refreshing: "正在刷新…",
+  refreshPaused: "刷新（窗口在后台时暂停轮询）",
   settings: "设置",
   closeWindow: "关闭窗口 (Super+W)",
   edit: "编辑服务",
@@ -178,6 +192,7 @@ const zh: typeof en = {
   groupDetailHint: "点击状态可编辑；删除会移除该组下的所有状态。",
 
   name: "名称",
+  namePlaceholder: "veee · 连接",
   icon: "图标",
   group: "分组",
   statusGroup: "状态组",
@@ -209,6 +224,10 @@ const zh: typeof en = {
   projectTypeScript: "脚本",
   projectTypeBinary: "可执行文件",
   projectTypeUnknown: "未识别",
+
+  quickAddTitle: "自动配置",
+  quickAddHint: "粘贴项目目录、启动脚本或可执行文件的路径，选择下面的入口即可一键添加卡片。",
+  quickAddAdded: "已添加「{name}」",
 
   portListening: "端口 {port} 监听中",
   portNotListening: "端口 {port} 未监听",
@@ -276,6 +295,11 @@ const zh: typeof en = {
   closeToTray: "关闭窗口后继续在托盘运行",
   launchAtLogin: "随系统启动",
   launchAtLoginHint: "登录系统时在托盘中静默启动，不弹窗。",
+  hotkey: "唤出窗口热键",
+  hotkeyHint: "点击后按下组合键（如 Ctrl+Shift+Space）；留空表示关闭。窗口隐藏时也能唤出。",
+  hotkeyRecording: "请按下组合键…",
+  hotkeyEmpty: "未设置",
+  hotkeyClear: "清除",
   advancedSettings: "高级设置",
   configPath: "配置文件",
   openFolder: "打开目录",
@@ -284,15 +308,175 @@ const zh: typeof en = {
   errorTitle: "Switchboard 启动失败",
 };
 
+const es: typeof en = {
+  overview: "Resumen",
+  summary: "{n} en ejecución · {total} en total",
+  totalServices: "{n} servicios en total",
+  add: "Añadir servicio",
+  addFirst: "Añadir tu primer servicio",
+  emptyTitle: "Todavía no hay nada aquí",
+  emptyDesc: "Empieza con un ejemplo o deja que un agente de IA escriba tu configuración.",
+  refresh: "Actualizar",
+  refreshing: "Actualizando…",
+  refreshPaused: "Actualizar (pausado en segundo plano)",
+  settings: "Ajustes",
+  closeWindow: "Cerrar ventana (Super+W)",
+  edit: "Editar servicio",
+  basic: "Básico",
+  cancel: "Cancelar",
+  save: "Guardar",
+  delete: "Eliminar",
+  close: "Cerrar",
+  running: "En ejecución",
+  stopped: "Detenido",
+  start: "Iniciar",
+  stop: "Detener",
+  editHint: "Haz clic en la tarjeta para editar",
+
+  starting: "Iniciando…",
+  stopping: "Deteniendo…",
+  logTab: "Registros",
+  logRefresh: "Actualizar registro",
+  logUnavailable: "Aún no hay registros. Inicia este servicio desde Switchboard o apunta su comando de inicio a una unidad de systemd.",
+  logSourceSwitchboard: "Registro de Switchboard",
+  logSourceSystemd: "journal de systemd",
+  deleteGroup: "Eliminar grupo de estados",
+  deleteGroupConfirm: "¿Eliminar «{name}» y todos los estados que contiene?",
+  groupStatuses: "{n} estados",
+  groupDetailHint: "Haz clic en un estado para editarlo. Al eliminar se borran todos los estados del grupo.",
+
+  name: "Nombre",
+  namePlaceholder: "veee · En ejecución",
+  icon: "Icono",
+  group: "Grupo",
+  statusGroup: "Grupo de estados",
+  chooseIcon: "Elegir un icono",
+  iconSearch: "Buscar iconos",
+  groupNetwork: "Red",
+  groupDevelopment: "Desarrollo",
+  groupOther: "Otros",
+
+  groupHint: "Las tarjetas del mismo grupo se muestran juntas. Asigna el mismo «grupo de estados» a los estados de un programa para agruparlos en una sola tarjeta, p. ej. «veee · En ejecución» y «veee · Conexión».",
+  statusGroupHint: "Los estados del mismo programa comparten un grupo de estados y se muestran bajo una sola tarjeta. Déjalo vacío para mostrar una tarjeta independiente.",
+  statusGroupPlaceholder: "p. ej. veee",
+  groupRunning: "{n}/{total} en ejecución",
+
+  projectTitle: "Configuración automática",
+  projectHint: "Pega la ruta absoluta de un proyecto, un script de inicio o un binario. Switchboard detecta package.json, Docker Compose, Makefile, Cargo.toml y manage.py y rellena la tarjeta; el puerto de escucha se captura del registro de inicio.",
+  projectDirPlaceholder: "/home/tu/Proyectos/mi-app",
+  projectDetect: "Detectar",
+  projectRedetect: "Detectar de nuevo",
+  projectDetecting: "Detectando…",
+  projectNoCommands: "No se encontraron entradas ejecutables para este tipo de proyecto.",
+  projectManager: "Gestor",
+  projectRecommended: "Recomendado",
+  projectTypeNode: "Node.js",
+  projectTypeCompose: "Docker Compose",
+  projectTypeMake: "Makefile",
+  projectTypeCargo: "Cargo",
+  projectTypeDjango: "Django",
+  projectTypeScript: "Script",
+  projectTypeBinary: "Binario",
+  projectTypeUnknown: "Desconocido",
+
+  quickAddTitle: "Configuración automática",
+  quickAddHint: "Pega la ruta de un proyecto, script o binario. Elige una entrada para añadir la tarjeta con un clic.",
+  quickAddAdded: "Se añadió «{name}»",
+
+  portListening: "Puerto {port} en escucha",
+  portNotListening: "Puerto {port} sin escucha",
+  openBrowser: "Abrir http://localhost:{port}",
+  cardTitle: "Tarjeta",
+  presetExistingGroup: "Usar un grupo existente",
+  howTitle: "¿Cómo sabemos si está en ejecución?",
+  howProcess: "Proceso",
+  howProcessHint: "Existe un proceso con este nombre",
+  howPort: "Puerto",
+  howPortHint: "Este puerto local está en escucha",
+  howBoth: "Proceso + puerto",
+  howBothHint: "Ambos deben estar listos",
+  howCommand: "Comando",
+  howCommandHint: "Un comando termina correctamente",
+  howHttp: "Dirección web",
+  howHttpHint: "Una dirección responde con HTTP 200",
+  howProxy: "Proxy",
+  howProxyHint: "El proxy local realmente reenvía tráfico",
+  howContainer: "Contenedor Docker",
+  howContainerHint: "El contenedor está en ejecución",
+  howPid: "Archivo PID",
+  howPidHint: "El proceso de este archivo sigue vivo",
+  howTailscale: "Tailscale",
+  howTailscaleHint: "Tailscale informa que está conectado",
+
+  processName: "Nombre del proceso",
+  portNumber: "Número de puerto",
+  commandToRun: "Comando",
+  urlAddress: "Dirección web",
+  containerName: "Nombre del contenedor",
+  pidFilePath: "Ruta del archivo PID",
+  startCommand: "Comando de inicio",
+  stopCommand: "Comando de parada",
+  commandHint: "Déjalo vacío si solo quieres supervisar el estado.",
+
+  presetsTitle: "Empezar desde un ejemplo",
+  advanced: "Avanzado",
+  jsonTab: "JSON",
+  jsonHint: "Pega aquí un objeto de tarjeta (item). Útil cuando un agente de IA escribe tu configuración.",
+  invalidJson: "JSON no válido",
+  nameRequired: "Introduce un nombre",
+  idRequired: "Se requiere un ID",
+  idExists: "Ese ID ya está en uso",
+  deleteConfirm: "¿Eliminar «{name}»?",
+
+  toastSaved: "Guardado",
+  toastDeleted: "Eliminado",
+  toastStarted: "Iniciado",
+  toastStopped: "Detenido",
+  toastStartPending: "Se ejecutó el comando de inicio, pero el servicio aún no está en ejecución. Revisa el registro.",
+  toastStopPending: "Se ejecutó el comando de parada, pero el servicio sigue en ejecución.",
+  toastGroupDeleted: "Grupo de estados eliminado",
+  toastRefreshed: "Estados actualizados",
+  toastCopied: "Copiado al portapapeles",
+  toastError: "Algo salió mal: {msg}",
+
+  settingsTitle: "Ajustes",
+  language: "Idioma",
+  auto: "Seguir el sistema",
+  theme: "Tema",
+  light: "Claro",
+  dark: "Oscuro",
+  refreshInterval: "Intervalo de actualización (ms)",
+  closeToTray: "Seguir ejecutándose en la bandeja al cerrar la ventana",
+  launchAtLogin: "Iniciar al iniciar sesión",
+  launchAtLoginHint: "Inicia Switchboard oculto en la bandeja al iniciar sesión.",
+  hotkey: "Atajo para mostrar la ventana",
+  hotkeyHint: "Haz clic y pulsa una combinación de teclas (p. ej. Ctrl+Shift+Space). Déjalo vacío para desactivar; funciona aunque la ventana esté oculta.",
+  hotkeyRecording: "Pulsa las teclas…",
+  hotkeyEmpty: "Sin establecer",
+  hotkeyClear: "Borrar",
+  advancedSettings: "Ajustes avanzados",
+  configPath: "Archivo de configuración",
+  openFolder: "Abrir carpeta",
+  copyPrompt: "Copiar prompt de IA",
+  loading: "Cargando…",
+  errorTitle: "No se pudo iniciar Switchboard",
+};
+
 export type MessageKey = keyof typeof en;
 
 export function detectLang(setting: string): Lang {
-  if (setting === "en" || setting === "zh-CN") return setting;
-  return (navigator.language || "en").toLowerCase().startsWith("zh") ? "zh-CN" : "en";
+  if (setting === "en" || setting === "zh-CN" || setting === "es") return setting;
+  if (setting === "auto") {
+    const nav = (navigator.language || "en").toLowerCase();
+    if (nav.startsWith("zh")) return "zh-CN";
+    if (nav.startsWith("es")) return "es";
+    return "en";
+  }
+  return "en";
 }
 
 export function createT(lang: Lang) {
-  const dict = lang === "zh-CN" ? zh : en;
+  const dict = lang === "zh-CN" ? zh : lang === "es" ? es : en;
   return (key: MessageKey, vars?: Record<string, string | number>): string => {
     let text: string = dict[key] ?? en[key] ?? key;
     if (vars) {
@@ -310,14 +494,15 @@ export function groupLabel(t: (key: MessageKey) => string, group: string): strin
 }
 
 export function aiPrompt(configPath: string, lang: Lang): string {
-  const locale = lang === "zh-CN" ? "Simplified Chinese" : "English";
+  const locale =
+    lang === "zh-CN" ? "Simplified Chinese" : lang === "es" ? "Spanish" : "English";
   return `You are helping configure Switchboard, a cross-platform desktop dashboard for local services.
 
 Config file on this machine: ${configPath}
 Reference files in the project root: docs/config.schema.json and docs/CONFIG.en.md / docs/CONFIG.zh-CN.md.
 
 Top level: { settings, items }.
-settings: language ("auto" | "en" | "zh-CN"), theme ("light" | "dark"), pollIntervalMs, closeToTray (boolean), launchAtLogin (boolean, starts hidden in the tray at login).
+settings: language ("auto" | "en" | "zh-CN" | "es", default "en"), theme ("light" | "dark"), pollIntervalMs, closeToTray (boolean), launchAtLogin (boolean, starts hidden in the tray at login), hotkey (global shortcut that shows the window, e.g. "Control+Shift+Space"; empty = off).
 
 EACH ITEM IS ONE SMALL CARD = ONE STATUS, controlled on its own. An item has:
 - id, name, icon (a lucide-react icon name), group ("network" | "development" | "other"), statusGroup (optional). Cards with the same non-empty statusGroup are nested under one program card — e.g. veee "running" + "proxy" use two cards with statusGroup "veee".
