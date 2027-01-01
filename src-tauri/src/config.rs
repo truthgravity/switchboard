@@ -12,6 +12,10 @@ fn default_how() -> String { "process".into() }
 fn default_icon() -> String { "Server".into() }
 fn default_signal() -> String { "term".into() }
 
+/// Legacy `how = "tailscale"` cards are migrated to this generic command check.
+pub(crate) const TAILSCALE_CHECK_COMMAND: &str = "tailscale status --json";
+pub(crate) const TAILSCALE_CHECK_EXPECT: &str = "\"BackendState\": \"Running\"";
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppConfig {
@@ -67,7 +71,7 @@ pub struct Item {
     /// and are nested under a single program card.
     #[serde(default)]
     pub status_group: Option<String>,
-    /// process | port | processPort | command | http | proxy | container | pidfile | tailscale
+    /// process | port | processPort | command | http | proxy | container | pidfile
     #[serde(default = "default_how")]
     pub how: String,
     #[serde(default)]
@@ -76,6 +80,9 @@ pub struct Item {
     pub port: Option<u16>,
     #[serde(default)]
     pub command: Option<String>,
+    /// Optional substring the command output must contain (used with how = "command").
+    #[serde(default)]
+    pub expect: Option<String>,
     #[serde(default)]
     pub url: Option<String>,
     #[serde(default)]
@@ -124,6 +131,7 @@ impl Item {
             process: None,
             port: None,
             command: None,
+            expect: None,
             url: None,
             container: None,
             pid_file: None,
@@ -167,7 +175,9 @@ pub fn template_items(language: &str) -> Vec<Item> {
     connection.start = Some("veee".into());
     connection.stop = Some("pkill -f veee".into());
 
-    let mut tailscale = Item::new("tailscale", "Tailscale", "Network", "network", "tailscale");
+    let mut tailscale = Item::new("tailscale", "Tailscale", "Network", "network", "command");
+    tailscale.command = Some(TAILSCALE_CHECK_COMMAND.into());
+    tailscale.expect = Some(TAILSCALE_CHECK_EXPECT.into());
     tailscale.start = Some("sudo tailscale up".into());
     tailscale.stop = Some("sudo tailscale down".into());
 
@@ -272,7 +282,7 @@ pub fn migrate(value: &mut Value) -> bool {
                 let port = port_field(&old_check, "port");
                 let (how, p, port, url) = match kind.as_str() {
                     "proxy" => ("proxy", process, port_field(&proxy, "port").or(port), str_field(&proxy, "testUrl")),
-                    "tailscale" => ("tailscale", None, None, None),
+                    "tailscale" => ("command", None, None, None),
                     "docker" => ("container", None, None, None),
                     _ => match (process.is_some(), port.is_some()) {
                         (true, true) => ("processPort", process, port, None),
@@ -281,11 +291,14 @@ pub fn migrate(value: &mut Value) -> bool {
                         _ => ("command", None, None, None),
                     },
                 };
+                let is_tailscale = kind == "tailscale";
+                let old_command = str_field(&old_check, "command");
                 flat = json!({
                     "how": how,
                     "process": p,
                     "port": port,
-                    "command": str_field(&old_check, "command"),
+                    "command": if is_tailscale { Some(TAILSCALE_CHECK_COMMAND) } else { old_command.as_deref() },
+                    "expect": if is_tailscale { Some(TAILSCALE_CHECK_EXPECT) } else { None },
                     "url": url,
                     "container": str_field(&docker, "container"),
                     "pidFile": str_field(&old_check, "pidFile"),
@@ -335,8 +348,9 @@ pub fn migrate(value: &mut Value) -> bool {
                 "how": str_field(&check, "how").unwrap_or_else(|| "process".into()),
                 "process": str_field(&check, "process"),
                 "port": port_field(&check, "port"),
-                "command": str_field(&check, "command"),
-                "url": str_field(&check, "url"),
+                    "command": str_field(&check, "command"),
+                    "expect": str_field(&check, "expect"),
+                    "url": str_field(&check, "url"),
                 "container": str_field(&check, "container"),
                 "pidFile": str_field(&check, "pidFile"),
                 "start": start,
@@ -378,6 +392,25 @@ pub fn resolve_config_path(app: &tauri::App) -> PathBuf {
     base.join("config.json")
 }
 
+/// Converts legacy `how = "tailscale"` cards into generic command checks.
+/// Returns true if the config was modified.
+fn normalize_items(value: &mut Value) -> bool {
+    let Some(items) = value.get_mut("items").and_then(|v| v.as_array_mut()) else {
+        return false;
+    };
+    let mut changed = false;
+    for item in items {
+        if item.get("how").and_then(|v| v.as_str()) == Some("tailscale") {
+            let obj = item.as_object_mut().unwrap();
+            obj.insert("how".into(), json!("command"));
+            obj.insert("command".into(), json!(TAILSCALE_CHECK_COMMAND));
+            obj.insert("expect".into(), json!(TAILSCALE_CHECK_EXPECT));
+            changed = true;
+        }
+    }
+    changed
+}
+
 pub fn load_or_create(path: &Path) -> AppConfig {
     if let Ok(text) = std::fs::read_to_string(path) {
         if let Ok(mut value) = serde_json::from_str::<Value>(&text) {
@@ -385,8 +418,9 @@ pub fn load_or_create(path: &Path) -> AppConfig {
             if is_old {
                 migrate(&mut value);
             }
+            let normalized = normalize_items(&mut value);
             if let Ok(cfg) = serde_json::from_value::<AppConfig>(value) {
-                if is_old {
+                if is_old || normalized {
                     let _ = save(path, &cfg);
                 }
                 return cfg;

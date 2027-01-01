@@ -67,6 +67,7 @@ Port auto-detection: once a card starts, its output is written to `<config dir>/
 | `process` | Process name for `process` / `processPort`. |
 | `port` | Local TCP port for `port` / `processPort` / `proxy`. |
 | `command` | Shell command for `command`; exit `0` = running. If `port` is set, a listening port also counts. |
+| `expect` | Optional substring that `command`'s output must contain, ignoring whitespace (used with `how: "command"`). Lets you check CLIs that exit `0` even when reporting a stopped state. |
 | `url` | URL for `http` (2xx = running) or proxy test target. |
 | `container` | Docker container name/id for `container`. |
 | `pidFile` | PID file for `pidfile`. |
@@ -80,12 +81,25 @@ Port auto-detection: once a card starts, its output is written to `<config dir>/
 | `process` | a process with that name exists | `process` |
 | `port` | `127.0.0.1:<port>` accepts a connection | `port` |
 | `processPort` | both of the above | `process`, `port` |
-| `command` | a shell command exits `0`, or the configured port is listening | `command`, optional `port` |
+| `command` | a shell command exits `0` (and prints `expect`, if set), or the configured port is listening | `command`, optional `expect`, optional `port` |
 | `http` | a URL answers HTTP 2xx (via `curl`) | `url` |
 | `proxy` | the local proxy forwards a real CONNECT/GET | `port`, `url` |
 | `container` | `docker inspect` reports `running` | `container` |
 | `pidfile` | the PID in the file is alive | `pidFile` |
-| `tailscale` | `tailscale status --json` BackendState is Running (health warnings are shown as a notice, not treated as stopped) | nothing |
+
+Example — checking Tailscale with the generic command check (no special case needed):
+
+```json
+{
+  "id": "tailscale", "name": "Tailscale", "icon": "Network", "group": "network",
+  "how": "command",
+  "command": "tailscale status --json",
+  "expect": "\"BackendState\": \"Running\"",
+  "start": "sudo tailscale up", "stop": "sudo tailscale down"
+}
+```
+
+Older `how: "tailscale"` cards are migrated to this form automatically on load.
 
 ## For AI agents
 

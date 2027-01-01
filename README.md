@@ -22,7 +22,7 @@ Lives in your system tray. One JSON file. No database, no daemon, no cloud.
 
 Most dashboards ask you to think in *apps*. Switchboard lets you think in **statuses**.
 
-- **One status = one small card.** Each card has its own check basis (process, port, command, HTTP, proxy, Docker, PID file, Tailscale…) and its own Start / Stop buttons.
+- **One status = one small card.** Each card has its own check basis (process, port, command, HTTP, proxy, Docker, PID file) and its own Start / Stop buttons.
 - **Group by meaning, not by program.** Cards with the same `group` show up together; cards with the same `statusGroup` nest under a single program card — so `veee · Running` and `veee · Connection` become one tidy `veee` card with two status rows.
 - **Rows that fit.** Cards of similar height are automatically packed into the same row, so tall status groups never stretch short standalone cards.
 - **Zero ceremony.** Click a card to edit, `Esc` or click the backdrop to close. Everything is in a single human-readable `config.json`.
@@ -34,7 +34,7 @@ Most dashboards ask you to think in *apps*. Switchboard lets you think in **stat
 | **Instant status** | Checks only while the window is in the foreground (5s interval by default), and on demand with the refresh button. |
 | **System tray** | Live status in the tray menu — start/stop services without even opening the window. |
 | **Auto setup** | Paste a project path, startup script, or binary; Switchboard detects `package.json`, Docker Compose, Makefile, Cargo.toml, `manage.py`, and captures the listening port from the start log. |
-| **9 check bases** | Process · Port · Process + Port · Command · HTTP · Proxy · Docker container · PID file · Tailscale. |
+| **8 check bases** | Process · Port · Process + Port · Command (with optional output match) · HTTP · Proxy · Docker container · PID file. |
 | **English / 中文 / Español** | Default English, switchable to Simplified Chinese, Spanish, or follow OS; light & dark themes. |
 | **Portable** | Put a `data/` folder next to the executable to carry your config with you. |
 | **AI-friendly** | JSON Schema + bilingual config docs + one-click "Copy AI prompt" + JSON editor / import / export. |

@@ -38,12 +38,17 @@
         },
         "how": {
           "type": "string",
-          "enum": ["process", "port", "processPort", "command", "http", "proxy", "container", "pidfile", "tailscale"],
+          "enum": ["process", "port", "processPort", "command", "http", "proxy", "container", "pidfile"],
           "description": "The basis for deciding THIS card's status."
         },
         "process": { "type": ["string", "null"] },
         "port": { "type": ["integer", "null"] },
         "command": { "type": ["string", "null"] },
+        "expect": {
+          "type": ["string", "null"],
+          "default": null,
+          "description": "Optional substring the command output must contain (whitespace ignored), used with how=command for CLIs that report status in output even when exiting 0 (e.g. tailscale status --json with \"\\\"BackendState\\\": \\\"Running\\\"\")."
+        },
         "url": { "type": ["string", "null"] },
         "container": { "type": ["string", "null"] },
         "pidFile": { "type": ["string", "null"] },

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Activity, Boxes, Container, FileCode2, FolderOpen, Globe, LoaderCircle, Network, PlugZap, RefreshCw, Shield, Terminal, Trash2,
+  Activity, Boxes, Container, FileCode2, FolderOpen, Globe, LoaderCircle, PlugZap, RefreshCw, Shield, Terminal, Trash2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { api } from "../api";
@@ -20,7 +20,6 @@ const HOWS: Array<{ value: How; label: MessageKey; hint: MessageKey; icon: Lucid
   { value: "proxy", label: "howProxy", hint: "howProxyHint", icon: Shield },
   { value: "container", label: "howContainer", hint: "howContainerHint", icon: Container },
   { value: "pidfile", label: "howPid", hint: "howPidHint", icon: FileCode2 },
-  { value: "tailscale", label: "howTailscale", hint: "howTailscaleHint", icon: Network },
 ];
 
 function Field({ label, children, mono }: { label: string; children: React.ReactNode; mono?: boolean }) {
@@ -531,9 +530,19 @@ export function ItemEditor({ item, isNew, items, templates, lang, t, onClose, on
                 </Field>
               )}
               {draft.how === "command" && (
-                <Field label={t("commandToRun")} mono>
-                  <input className="input" value={draft.command ?? ""} onChange={(e) => patch({ command: e.target.value || null })} />
-                </Field>
+                <>
+                  <Field label={t("commandToRun")} mono>
+                    <input className="input" value={draft.command ?? ""} onChange={(e) => patch({ command: e.target.value || null })} />
+                  </Field>
+                  <Field label={t("expectOutput")} mono>
+                    <input
+                      className="input"
+                      placeholder={t("expectOutputPlaceholder")}
+                      value={draft.expect ?? ""}
+                      onChange={(e) => patch({ expect: e.target.value || null })}
+                    />
+                  </Field>
+                </>
               )}
               {(draft.how === "http" || draft.how === "proxy") && (
                 <Field label={t("urlAddress")} mono>
@@ -551,7 +560,7 @@ export function ItemEditor({ item, isNew, items, templates, lang, t, onClose, on
                 </Field>
               )}
             </div>
-            {draft.how === "tailscale" && <p className="text-xs text-slate-400">{t("howTailscaleHint")}</p>}
+            {draft.how === "command" && <p className="mt-3 text-xs text-slate-400">{t("expectOutputHint")}</p>}
           </section>
 
           <section className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">

@@ -67,6 +67,7 @@ Switchboard 只使用**一个 JSON 文件**，不使用数据库。
 | `process` | `process` / `processPort` 用的进程名（忽略大小写的子串匹配）。 |
 | `port` | `port` / `processPort` / `proxy` 用的本地 TCP 端口。 |
 | `command` | `command` 用的 shell 命令，退出码 `0` 为运行中；若同时配置了 `port`，端口在监听也算运行中。 |
+| `expect` | 可选。配合 `how: "command"`，要求命令输出必须包含这段文字（忽略空白差异）。适合退出码恒为 `0`、但在输出中报告状态的命令行工具。 |
 | `url` | `http` 用的网址（2xx 为运行中）或 `proxy` 的测试目标。 |
 | `container` | `container` 用的 Docker 容器名或 ID。 |
 | `pidFile` | `pidfile` 用的 PID 文件。 |
@@ -80,12 +81,25 @@ Switchboard 只使用**一个 JSON 文件**，不使用数据库。
 | `process` | 存在这个名字的进程 | `process` |
 | `port` | `127.0.0.1:<port>` 可以连接 | `port` |
 | `processPort` | 上面两条都满足 | `process`、`port` |
-| `command` | 命令退出码为 `0`，或配置的端口正在监听 | `command`、`port`（可选） |
+| `command` | 命令退出码为 `0`（且输出包含 `expect`，若配置），或配置的端口正在监听 | `command`、`expect`（可选）、`port`（可选） |
 | `http` | 网址返回 HTTP 2xx（通过 `curl`） | `url` |
 | `proxy` | 本地代理真的能转发 CONNECT/GET 请求 | `port`、`url` |
 | `container` | `docker inspect` 返回 `running` | `container` |
 | `pidfile` | 文件里的 PID 仍存活 | `pidFile` |
-| `tailscale` | `tailscale status --json` 的 `BackendState` 为 `Running`（`Health` 告警只作提示展示，不判为停止） | 无需额外字段 |
+
+示例：用通用命令判断 Tailscale 状态（无需专门的判断类型）：
+
+```json
+{
+  "id": "tailscale", "name": "Tailscale", "icon": "Network", "group": "network",
+  "how": "command",
+  "command": "tailscale status --json",
+  "expect": "\"BackendState\": \"Running\"",
+  "start": "sudo tailscale up", "stop": "sudo tailscale down"
+}
+```
+
+旧配置中的 `how: "tailscale"` 会在加载时自动迁移成这种写法。
 
 ## 给 AI agent
 

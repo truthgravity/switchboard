@@ -97,12 +97,13 @@ const en = {
   howContainerHint: "The container state is running",
   howPid: "PID file",
   howPidHint: "The process in this file is alive",
-  howTailscale: "Tailscale",
-  howTailscaleHint: "Tailscale reports connected",
 
   processName: "Process name",
   portNumber: "Port number",
   commandToRun: "Command",
+  expectOutput: "Output must contain (optional)",
+  expectOutputPlaceholder: "\"BackendState\": \"Running\"",
+  expectOutputHint: "When set, the command must both exit successfully and print this text (whitespace ignored). Useful for CLIs that report status in output even when they exit 0.",
   urlAddress: "Web address",
   containerName: "Container name",
   pidFilePath: "PID file path",
@@ -251,12 +252,13 @@ const zh: typeof en = {
   howContainerHint: "容器状态是运行中",
   howPid: "按 PID 文件",
   howPidHint: "文件里的进程还活着",
-  howTailscale: "按 Tailscale 状态",
-  howTailscaleHint: "Tailscale 报告已连接",
 
   processName: "进程名",
   portNumber: "端口号",
   commandToRun: "命令",
+  expectOutput: "输出需包含（可选）",
+  expectOutputPlaceholder: "\"BackendState\": \"Running\"",
+  expectOutputHint: "设置后，命令必须成功退出且输出中包含这段文字。适合即使退出码为 0、也在输出里报告状态的命令行工具。",
   urlAddress: "网址",
   containerName: "容器名",
   pidFilePath: "PID 文件路径",
@@ -405,12 +407,13 @@ const es: typeof en = {
   howContainerHint: "El contenedor está en ejecución",
   howPid: "Archivo PID",
   howPidHint: "El proceso de este archivo sigue vivo",
-  howTailscale: "Tailscale",
-  howTailscaleHint: "Tailscale informa que está conectado",
 
   processName: "Nombre del proceso",
   portNumber: "Número de puerto",
   commandToRun: "Comando",
+  expectOutput: "La salida debe contener (opcional)",
+  expectOutputPlaceholder: "\"BackendState\": \"Running\"",
+  expectOutputHint: "Si se establece, el comando debe salir correctamente e imprimir este texto. Útil para herramientas que informan su estado en la salida aunque terminen con código 0.",
   urlAddress: "Dirección web",
   containerName: "Nombre del contenedor",
   pidFilePath: "Ruta del archivo PID",
@@ -506,8 +509,8 @@ settings: language ("auto" | "en" | "zh-CN" | "es", default "en"), theme ("light
 
 EACH ITEM IS ONE SMALL CARD = ONE STATUS, controlled on its own. An item has:
 - id, name, icon (a lucide-react icon name), group ("network" | "development" | "other"), statusGroup (optional). Cards with the same non-empty statusGroup are nested under one program card — e.g. veee "running" + "proxy" use two cards with statusGroup "veee".
-- how: process | port | processPort | command | http | proxy | container | pidfile | tailscale, plus only the matching value field:
-  process -> process; port -> port; processPort -> process + port; command -> command; http -> url; proxy -> port; container -> container; pidfile -> pidFile + stopSignal ("term" | "kill"); tailscale -> none.
+- how: process | port | processPort | command | http | proxy | container | pidfile, plus only the matching value field:
+  process -> process; port -> port; processPort -> process + port; command -> command + optional expect (substring the command output must contain, e.g. tailscale status --json with expect "\"BackendState\": \"Running\""); http -> url; proxy -> port; container -> container; pidfile -> pidFile + stopSignal ("term" | "kill").
 - start and stop are optional shell commands. Use commands for the current OS.
 - projectDir, projectKind ("node" | "compose" | "make" | "cargo" | "django" | "script" | "binary") and projectScript are optional metadata written by the UI's auto-setup; preserve them when present.
 

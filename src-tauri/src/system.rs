@@ -15,18 +15,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn tailscale_running_with_health_warning_is_still_connected() {
-        let out = br#"{"BackendState":"Running","Health":["Tailscale can't reach the configured DNS servers."]}"#;
-        assert_eq!(
-            parse_tailscale_status(out).unwrap().as_deref(),
-            Some("Tailscale can't reach the configured DNS servers.")
-        );
-
-        let out = br#"{"BackendState":"Running","Health":[]}"#;
-        assert_eq!(parse_tailscale_status(out).unwrap(), None);
-
-        let out = br#"{"BackendState":"Stopped","Health":[]}"#;
-        assert_eq!(parse_tailscale_status(out).unwrap_err(), "tailscale: Stopped");
+    fn command_expect_check_matches_output_and_ignores_warnings() {
+        assert!(command_expect_ok_with_output(
+            Some("\"BackendState\": \"Running\""),
+            true,
+            br#"{"BackendState":"Running","Health":["Tailscale can't reach DNS servers."]}"#
+        )
+        .is_ok());
+        assert!(command_expect_ok_with_output(
+            Some("\"BackendState\": \"Running\""),
+            true,
+            br#"{"BackendState":"Stopped","Health":[]}"#
+        )
+        .is_err());
+        assert!(command_expect_ok_with_output(None, true, b"").is_ok());
+        assert!(command_expect_ok_with_output(None, false, b"").is_err());
+        assert!(command_expect_ok_with_output(
+            Some("\"BackendState\": \"Running\""),
+            false,
+            br#"{"BackendState":"Running"}"#
+        )
+        .is_err());
     }
 
     #[test]
@@ -255,41 +264,34 @@ fn http_ok(url: &str) -> Result<(), String> {
     }
 }
 
-fn parse_tailscale_status(stdout: &[u8]) -> Result<Option<String>, String> {
-    let value: serde_json::Value =
-        serde_json::from_slice(stdout).map_err(|_| "bad tailscale status".to_string())?;
-    let backend = value.get("BackendState").and_then(|v| v.as_str()).unwrap_or("");
-    if backend != "Running" {
-        return Err(format!(
-            "tailscale: {}",
-            if backend.is_empty() { "not running" } else { backend }
-        ));
+/// Generic command check: the command must exit successfully and, when
+/// `expect` is set, its output must contain that substring. This covers CLI
+/// tools whose exit code stays 0 even when reporting a stopped state
+/// (e.g. `tailscale status --json` reports `"BackendState": "Running"`).
+fn command_expect_ok_with_output(
+    expect: Option<&str>,
+    success: bool,
+    output: &[u8],
+) -> Result<(), String> {
+    if !success {
+        return Err("command failed".into());
     }
-    // Health 告警（如 systemd-resolved 环境下的 DNS 提示）不代表未连接，
-    // 仅作为提示返回，不把卡片判成已停止。
-    let warning = value
-        .get("Health")
-        .and_then(|v| v.as_array())
-        .map(|items| {
-            items
-                .iter()
-                .filter_map(|v| v.as_str())
-                .collect::<Vec<_>>()
-                .join("; ")
-        })
-        .filter(|s| !s.is_empty());
-    Ok(warning)
+    if let Some(needle) = expect.map(str::trim).filter(|s| !s.is_empty()) {
+        // Ignore whitespace differences so a pattern like `"BackendState": "Running"`
+        // matches both pretty-printed and compact JSON output.
+        let compact = |s: &str| s.chars().filter(|c| !c.is_ascii_whitespace()).collect::<String>();
+        let haystack = compact(&String::from_utf8_lossy(output));
+        if !haystack.contains(&compact(needle)) {
+            return Err("expected output not found".into());
+        }
+    }
+    Ok(())
 }
 
-fn tailscale_ok() -> Result<Option<String>, String> {
-    let out = Command::new("tailscale")
-        .args(["status", "--json"])
-        .output()
-        .map_err(|e| format!("tailscale CLI unavailable: {}", e))?;
-    if !out.status.success() {
-        return Err("tailscale is not connected".into());
-    }
-    parse_tailscale_status(&out.stdout)
+fn command_expect_ok(cmd: &str, expect: Option<&str>) -> Result<(), String> {
+    let out = run_shell(cmd)?;
+    let combined = [out.stdout, out.stderr].concat();
+    command_expect_ok_with_output(expect, out.status.success(), &combined)
 }
 
 fn container_ok(container: &str) -> Result<(), String> {
@@ -330,9 +332,9 @@ fn check_one(sys: &System, check: &Item) -> (bool, String, Option<String>) {
             (configured && process && port, if process && port { "process and port ready".into() } else { "process or port missing".into() }, None)
         }
         "command" => match check.command.as_deref() {
-            Some(cmd) => match run_shell(cmd) {
-                Ok(out) if out.status.success() => (true, "check passed".into(), None),
-                _ => {
+            Some(cmd) => match command_expect_ok(cmd, check.expect.as_deref()) {
+                Ok(()) => (true, "check passed".into(), None),
+                Err(_) => {
                     // `go run` / `cargo run` execute a temporary binary whose
                     // command line never contains the project directory, so a
                     // path-based check can miss a live service. A configured
@@ -378,11 +380,17 @@ fn check_one(sys: &System, check: &Item) -> (bool, String, Option<String>) {
             }
             None => (false, "no PID file configured".into(), None),
         },
-        "tailscale" => match tailscale_ok() {
-            Ok(None) => (true, "tailscale connected".into(), None),
-            Ok(Some(warning)) => (true, format!("tailscale connected; warning: {}", warning), None),
-            Err(e) => (false, e.clone(), Some(e)),
-        },
+        // Backward compatibility for un-migrated configs; handled by the
+        // generic command + expect check, with no Tailscale-specific logic.
+        "tailscale" => {
+            match command_expect_ok(
+                crate::config::TAILSCALE_CHECK_COMMAND,
+                Some(crate::config::TAILSCALE_CHECK_EXPECT),
+            ) {
+                Ok(()) => (true, "check passed".into(), None),
+                Err(_) => (false, "check failed".into(), None),
+            }
+        }
         _ => (false, "unknown check method".into(), None),
     }
 }

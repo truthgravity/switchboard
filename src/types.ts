@@ -8,8 +8,7 @@ export type How =
   | "http"
   | "proxy"
   | "container"
-  | "pidfile"
-  | "tailscale";
+  | "pidfile";
 
 /** One card = one status, checked and controlled on its own. */
 export interface Item {
@@ -23,6 +22,8 @@ export interface Item {
   process?: string | null;
   port?: number | null;
   command?: string | null;
+  /** Optional substring the command output must contain (used with how = "command"). */
+  expect?: string | null;
   url?: string | null;
   container?: string | null;
   pidFile?: string | null;
